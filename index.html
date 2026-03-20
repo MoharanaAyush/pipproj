@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ERA — Enterprise Risk Analyzer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#07090f;--bg1:#0d1117;--bg2:#111827;--bg3:#1a2335;
+  --border:rgba(255,255,255,0.07);--b2:rgba(255,255,255,0.13);
+  --text:#d8e8f4;--muted:#4a6882;--m2:#7a9db8;
+  --accent:#00cfff;--green:#00e5a0;--yellow:#ffc340;--red:#ff4560;
+  --mono:'JetBrains Mono',monospace;--disp:'Syne',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--disp);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(0,207,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,207,255,.025) 1px,transparent 1px);
+  background-size:44px 44px;pointer-events:none;z-index:0}
+.g1,.g2{position:fixed;border-radius:50%;pointer-events:none;z-index:0}
+.g1{width:700px;height:700px;top:-250px;left:-200px;background:radial-gradient(circle,rgba(0,207,255,.05) 0%,transparent 65%)}
+.g2{width:500px;height:500px;bottom:-120px;right:-100px;background:radial-gradient(circle,rgba(255,69,96,.04) 0%,transparent 65%)}
+
+/* NAV */
+nav{position:fixed;top:0;left:0;width:230px;height:100vh;background:rgba(11,15,22,.93);
+  border-right:1px solid var(--border);backdrop-filter:blur(24px);
+  display:flex;flex-direction:column;z-index:100}
+.logo-wrap{padding:28px 24px 24px;border-bottom:1px solid var(--border)}
+.logo-brand{font-size:24px;font-weight:800;letter-spacing:-.5px;color:#fff;line-height:1}
+.logo-brand em{color:var(--accent);font-style:normal}
+.logo-tag{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:5px;letter-spacing:.1em}
+.nav-links{flex:1;padding:18px 12px;display:flex;flex-direction:column;gap:2px;overflow-y:auto}
+.nl{display:flex;align-items:center;gap:11px;padding:10px 13px;border-radius:9px;
+  cursor:pointer;font-size:13px;font-weight:600;color:var(--m2);border:none;background:none;width:100%;text-align:left;transition:all .18s}
+.nl:hover{color:var(--text);background:var(--bg3)}
+.nl.on{color:var(--accent);background:rgba(0,207,255,.09)}
+.nl svg{width:15px;height:15px;flex-shrink:0}
+.nav-bottom{padding:16px 24px;border-top:1px solid var(--border)}
+.conn-row{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10px;color:var(--muted)}
+.cdot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0;transition:background .3s}
+.cdot.ok{background:var(--green);box-shadow:0 0 6px rgba(0,229,160,.4)}
+.cdot.fail{background:var(--red)}
+
+/* MAIN */
+main{margin-left:230px;min-height:100vh;position:relative;z-index:1}
+.view{display:none;padding:40px 44px 70px;animation:fu .28s ease}
+.view.on{display:block}
+@keyframes fu{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* PAGE HEADER */
+.ph{margin-bottom:36px}
+.ph h1{font-size:30px;font-weight:800;letter-spacing:-1px;color:#fff;line-height:1.1}
+.ph h1 em{color:var(--accent);font-style:normal}
+.ph p{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:7px;letter-spacing:.05em}
+
+/* KPI */
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.kpi{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:20px 22px;position:relative;overflow:hidden;transition:border-color .2s,transform .2s}
+.kpi:hover{border-color:var(--b2);transform:translateY(-2px)}
+.kpi::after{content:'';position:absolute;inset:0 0 auto 0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.25}
+.kpi-lbl{font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;margin-bottom:10px}
+.kv{font-size:26px;font-weight:800;letter-spacing:-1px;color:#fff;line-height:1}
+.kv.g{color:var(--green)}.kv.y{color:var(--yellow)}.kv.r{color:var(--red)}
+.kpi-sub{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:7px}
+
+/* CARDS */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:26px}
+.ct{font-family:var(--mono);font-size:10px;letter-spacing:.13em;color:var(--accent);text-transform:uppercase;margin-bottom:22px;display:flex;align-items:center;gap:10px}
+.ct::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* GRIDS */
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.r3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;margin-bottom:18px}
+.r21{display:grid;grid-template-columns:2fr 1fr;gap:18px;margin-bottom:18px}
+.mb{margin-bottom:18px}
+.chart-box{position:relative;height:250px}
+.chart-sm{position:relative;height:160px}
+
+/* FORM */
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.fi{display:flex;flex-direction:column;gap:6px}
+.fi.full{grid-column:span 2}
+label{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+input[type=text],input[type=number],select{
+  background:var(--bg1);border:1px solid var(--border);border-radius:8px;
+  color:var(--text);font-family:var(--mono);font-size:13px;padding:11px 13px;
+  transition:border-color .2s,box-shadow .2s;outline:none;width:100%}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,207,255,.07)}
+input::placeholder{color:var(--muted);opacity:.4}
+select option{background:var(--bg2)}
+.btn{font-family:var(--disp);font-weight:700;font-size:13px;padding:12px 20px;border-radius:8px;border:none;cursor:pointer;transition:all .18s}
+.btn-p{background:var(--accent);color:#000;width:100%;margin-top:6px}
+.btn-p:hover{filter:brightness(1.1)}
+.btn-p:active{transform:scale(.98)}
+.btn-g{background:rgba(255,255,255,.04);color:var(--m2);border:1px solid var(--border);font-size:12px;padding:8px 16px}
+.btn-g:hover{background:rgba(255,255,255,.08);color:var(--text)}
+.btn-d{background:rgba(255,69,96,.1);color:var(--red);border:1px solid rgba(255,69,96,.22);font-size:11px;padding:5px 12px}
+.btn-d:hover{background:rgba(255,69,96,.18)}
+
+/* ALERTS */
+.alist{display:flex;flex-direction:column;gap:10px}
+.ai{padding:13px 15px;border-radius:8px;font-size:12px;line-height:1.65;border-left:3px solid;font-family:var(--mono)}
+.ai.crit{background:rgba(255,69,96,.07);border-color:var(--red);color:#ff8fa8}
+.ai.warn{background:rgba(255,195,64,.07);border-color:var(--yellow);color:#ffd980}
+.ai.ok{background:rgba(0,229,160,.07);border-color:var(--green);color:#5eedd0}
+
+/* TABLE */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;padding:10px 14px;text-align:left;border-bottom:1px solid var(--border)}
+td{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.04);font-family:var(--mono);color:var(--text)}
+tr:hover td{background:rgba(255,255,255,.02)}
+.pill{display:inline-block;padding:3px 9px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;font-family:var(--mono)}
+.ps{background:rgba(0,229,160,.1);color:var(--green);border:1px solid rgba(0,229,160,.25)}
+.pw{background:rgba(255,195,64,.1);color:var(--yellow);border:1px solid rgba(255,195,64,.25)}
+.pc{background:rgba(255,69,96,.1);color:var(--red);border:1px solid rgba(255,69,96,.25)}
+
+/* SUMMARY STAT */
+.sstat{text-align:center;padding:20px 10px}
+.sstat .big{font-size:44px;font-weight:800;letter-spacing:-2px;color:#fff;line-height:1}
+.sstat .lbl{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:6px;letter-spacing:.08em;text-transform:uppercase}
+
+/* EMPTY */
+.empty{text-align:center;padding:44px;color:var(--muted);font-family:var(--mono);font-size:11px}
+
+/* TOAST */
+#toast{position:fixed;bottom:28px;right:28px;background:var(--bg2);border:1px solid var(--b2);
+  color:var(--text);padding:13px 18px;border-radius:10px;font-family:var(--mono);font-size:11px;
+  transform:translateY(90px);opacity:0;transition:all .3s cubic-bezier(.34,1.56,.64,1);
+  z-index:9999;max-width:320px;backdrop-filter:blur(20px)}
+#toast.show{transform:none;opacity:1}
+#toast.ok{border-left:3px solid var(--green)}
+#toast.err{border-left:3px solid var(--red)}
+
+/* MODAL */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(6px);z-index:500;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--b2);border-radius:14px;padding:32px;width:520px;max-width:90vw;position:relative}
+.modal h3{font-size:18px;font-weight:700;color:#fff;margin-bottom:6px}
+.modal p{font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:22px}
+.mc{position:absolute;top:16px;right:16px;background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;padding:4px 8px;transition:color .15s}
+.mc:hover{color:var(--text)}
+.mbtns{display:flex;gap:10px;margin-top:22px}
+
+/* SETTINGS */
+.set-row{display:flex;align-items:center;justify-content:space-between;padding:18px 0;border-bottom:1px solid var(--border)}
+.set-row:last-child{border-bottom:none}
+.set-info h4{font-size:14px;font-weight:600;color:var(--text)}
+.set-info p{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:3px}
+.tog{position:relative;width:36px;height:20px;cursor:pointer;flex-shrink:0}
+.tog input{opacity:0;width:0;height:0;position:absolute}
+.tog-track{position:absolute;inset:0;border-radius:10px;background:var(--bg3);border:1px solid var(--border);transition:all .2s}
+.tog input:checked+.tog-track{background:var(--accent);border-color:var(--accent)}
+.tog-thumb{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s;pointer-events:none}
+.tog input:checked~.tog-thumb{transform:translateX(16px)}
+
+/* URL BAR */
+.url-bar{display:flex;gap:10px;align-items:center;margin-bottom:18px;background:var(--bg1);border:1px solid var(--border);border-radius:9px;padding:10px 14px}
+.url-bar input{flex:1;background:none;border:none;outline:none;color:var(--text);font-family:var(--mono);font-size:12px;padding:0}
+.url-lbl{font-family:var(--mono);font-size:10px;color:var(--muted);white-space:nowrap}
+
+/* RESPONSIVE */
+@media(max-width:1100px){.kpi-row{grid-template-columns:1fr 1fr}.r21{grid-template-columns:1fr}}
+@media(max-width:820px){
+  nav{width:64px}.logo-brand,.logo-tag,.nl span,.conn-row span{display:none}
+  main{margin-left:64px}.view{padding:24px 20px 60px}
+  .kpi-row{grid-template-columns:1fr 1fr}.r2,.r3,.r21{grid-template-columns:1fr}
+  .fg{grid-template-columns:1fr}.fi.full{grid-column:span 1}
+}
+</style>
+</head>
+<body>
+<div class="g1"></div><div class="g2"></div>
+
+<!-- SIDEBAR -->
+<nav>
+  <div class="logo-wrap">
+    <div class="logo-brand">ER<em>A</em></div>
+    <div class="logo-tag">// risk analyzer</div>
+  </div>
+  <div class="nav-links">
+    <button class="nl on" data-view="dashboard">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span>Dashboard</span>
+    </button>
+    <button class="nl" data-view="submit">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      <span>Submit Data</span>
+    </button>
+    <button class="nl" data-view="history">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <span>History</span>
+    </button>
+    <button class="nl" data-view="alerts">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      <span>Alerts</span>
+    </button>
+    <button class="nl" data-view="summary">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      <span>Summary</span>
+    </button>
+    <button class="nl" data-view="settings">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Settings</span>
+    </button>
+  </div>
+  <div class="nav-bottom">
+    <div class="conn-row">
+      <div class="cdot" id="cdot"></div>
+      <span id="ctxt">Connecting…</span>
+    </div>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<main>
+
+<!-- DASHBOARD -->
+<div class="view on" id="v-dashboard">
+  <div class="ph"><h1>Risk <em>Dashboard</em></h1><p>// real-time financial health overview</p></div>
+  <div class="kpi-row">
+    <div class="kpi"><div class="kpi-lbl">Current Status</div><div class="kv" id="k-status">—</div><div class="kpi-sub" id="k-month">no data</div></div>
+    <div class="kpi"><div class="kpi-lbl">Cash Runway</div><div class="kv" id="k-runway">—</div><div class="kpi-sub">months remaining</div></div>
+    <div class="kpi"><div class="kpi-lbl">Profit Margin</div><div class="kv" id="k-margin">—</div><div class="kpi-sub">current period</div></div>
+    <div class="kpi"><div class="kpi-lbl">Debt / Revenue</div><div class="kv" id="k-dtr">—</div><div class="kpi-sub">ratio</div></div>
+  </div>
+  <div class="r21 mb">
+    <div class="card"><div class="ct">Revenue vs Expenses</div><div class="chart-box"><canvas id="trend-chart"></canvas></div></div>
+    <div class="card"><div class="ct">Risk Score History</div><div class="chart-box"><canvas id="risk-chart"></canvas></div></div>
+  </div>
+  <div class="r2">
+    <div class="card"><div class="ct">Latest Alerts</div><div class="alist" id="dash-alerts"><div class="empty">No data yet</div></div></div>
+    <div class="card">
+      <div class="ct">Burn Rate</div>
+      <div class="chart-sm"><canvas id="burn-chart"></canvas></div>
+      <div style="margin-top:16px"><div class="kpi-lbl" style="margin-bottom:6px">Net Profit (Latest)</div><div class="kv" id="k-profit" style="font-size:22px">—</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- SUBMIT -->
+<div class="view" id="v-submit">
+  <div class="ph"><h1>Submit <em>Data</em></h1><p>// enter monthly financials for risk analysis</p></div>
+  <div class="r2">
+    <div class="card">
+      <div class="ct">New Monthly Entry</div>
+      <div class="fg">
+        <div class="fi full"><label>Month (YYYY-MM)</label><input type="text" id="f-month" placeholder="2025-03" maxlength="7"/></div>
+        <div class="fi"><label>Revenue ($)</label><input type="number" id="f-revenue" placeholder="50000" min="0" step="0.01"/></div>
+        <div class="fi"><label>Expenses ($)</label><input type="number" id="f-expenses" placeholder="40000" min="0" step="0.01"/></div>
+        <div class="fi"><label>Total Debt ($)</label><input type="number" id="f-debt" placeholder="30000" min="0" step="0.01"/></div>
+        <div class="fi"><label>Cash on Hand ($)</label><input type="number" id="f-cash" placeholder="80000" min="0" step="0.01"/></div>
+        <div class="fi full"><button class="btn btn-p" id="submit-btn" onclick="submitData()">Analyze &amp; Save →</button></div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <div class="card">
+        <div class="ct">Live Preview</div>
+        <div id="preview-box"><div class="empty">Fill the form to preview risk</div></div>
+      </div>
+      <div class="card">
+        <div class="ct">Thresholds</div>
+        <div style="font-family:var(--mono);font-size:11px;color:var(--m2);line-height:2.1">
+          <div>→ Runway &lt; 3 months = <span style="color:var(--red)">Critical</span></div>
+          <div>→ Runway &lt; 6 months = <span style="color:var(--yellow)">Warning</span></div>
+          <div>→ Debt &gt; 3× revenue = <span style="color:var(--red)">Danger</span></div>
+          <div>→ Debt &gt; 2× revenue = <span style="color:var(--yellow)">Warning</span></div>
+          <div>→ Margin &lt; -20% = <span style="color:var(--yellow)">Watch</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HISTORY -->
+<div class="view" id="v-history">
+  <div class="ph" style="display:flex;align-items:flex-start;justify-content:space-between">
+    <div><h1>Record <em>History</em></h1><p>// all submitted monthly entries</p></div>
+    <button class="btn btn-g" onclick="loadHistory()" style="margin-top:6px">↻ Refresh</button>
+  </div>
+  <div class="card">
+    <div class="ct">All Records</div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>#</th><th>Month</th><th>Revenue</th><th>Expenses</th><th>Debt</th><th>Cash</th><th>Runway</th><th>Margin</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="history-body"><tr><td colspan="10"><div class="empty">Loading…</div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ALERTS -->
+<div class="view" id="v-alerts">
+  <div class="ph"><h1>Risk <em>Alerts</em></h1><p>// active warnings from the latest period</p></div>
+  <div class="r2 mb">
+    <div class="card"><div class="ct">Current Alerts</div><div class="alist" id="alerts-main"><div class="empty">No data yet</div></div></div>
+    <div class="card">
+      <div class="ct">Status Overview</div>
+      <div style="text-align:center;padding:16px 0">
+        <div id="status-big" style="font-size:48px;font-weight:800;letter-spacing:-2px;color:#fff">—</div>
+        <div id="status-month" style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px">no data</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px">
+        <div style="background:var(--bg3);border-radius:8px;padding:14px;text-align:center">
+          <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:6px;text-transform:uppercase">Risk Score</div>
+          <div id="risk-score-big" style="font-size:28px;font-weight:800;color:#fff">—</div>
+        </div>
+        <div style="background:var(--bg3);border-radius:8px;padding:14px;text-align:center">
+          <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:6px;text-transform:uppercase">Alert Count</div>
+          <div id="alert-count" style="font-size:28px;font-weight:800;color:#fff">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ct">Field Breakdown</div>
+    <div class="tw">
+      <table><thead><tr><th>Field</th><th>Value</th><th>Threshold</th><th>Status</th></tr></thead>
+      <tbody id="breakdown-body"><tr><td colspan="4"><div class="empty">No data</div></td></tr></tbody></table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY -->
+<div class="view" id="v-summary">
+  <div class="ph"><h1>Financial <em>Summary</em></h1><p>// aggregate stats across all records</p></div>
+  <div class="r3 mb">
+    <div class="card"><div class="sstat"><div class="big" id="s-total">—</div><div class="lbl">Total Records</div></div></div>
+    <div class="card"><div class="sstat"><div class="big" id="s-critical" style="color:var(--red)">—</div><div class="lbl">Critical Months</div></div></div>
+    <div class="card"><div class="sstat"><div class="big" id="s-warning" style="color:var(--yellow)">—</div><div class="lbl">Warning Months</div></div></div>
+  </div>
+  <div class="r2 mb">
+    <div class="card">
+      <div class="ct">6-Month Averages</div>
+      <div style="display:flex;justify-content:space-between;padding-bottom:18px;border-bottom:1px solid var(--border);margin-bottom:18px">
+        <div><div class="kpi-lbl">Avg Revenue</div><div class="kv" style="font-size:20px" id="s-avgrev">—</div></div>
+        <div><div class="kpi-lbl">Avg Expenses</div><div class="kv" style="font-size:20px" id="s-avgexp">—</div></div>
+        <div><div class="kpi-lbl">Avg Profit</div><div class="kv" style="font-size:20px" id="s-avgprofit">—</div></div>
+      </div>
+      <div class="kpi-lbl" style="margin-bottom:8px">Latest Analysis</div>
+      <div id="s-analysis" style="font-family:var(--mono);font-size:11px;color:var(--m2);line-height:2">No data</div>
+    </div>
+    <div class="card"><div class="ct">Health Distribution</div><div class="chart-sm"><canvas id="donut-chart"></canvas></div></div>
+  </div>
+  <div class="card">
+    <div class="ct" style="justify-content:space-between"><span>Danger Zone</span><button class="btn btn-d" onclick="openModal('reset-modal')">Reset All Data</button></div>
+    <div style="font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.8">Permanently deletes ALL records. Cannot be undone. Use only for testing.</div>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div class="view" id="v-settings">
+  <div class="ph"><h1>App <em>Settings</em></h1><p>// configure connection and preferences</p></div>
+  <div class="card mb">
+    <div class="ct">API Connection</div>
+    <div class="url-bar">
+      <span class="url-lbl">BASE URL</span>
+      <input type="text" id="api-url-input" value="http://127.0.0.1:8000"/>
+      <button class="btn btn-g" style="padding:6px 14px;font-size:11px;margin-top:0" onclick="saveApiUrl()">Save</button>
+    </div>
+    <div style="font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.9;margin-bottom:16px">
+      Start server: <span style="color:var(--accent)">uvicorn main:app --reload</span><br>
+      Then open this HTML file in your browser. It connects to your local API directly.
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <button class="btn btn-g" onclick="testConn()">Test Connection</button>
+      <span id="test-result" style="font-family:var(--mono);font-size:11px;color:var(--muted)"></span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ct">Preferences</div>
+    <div class="set-row">
+      <div class="set-info"><h4>Auto-refresh Dashboard</h4><p>Refresh KPIs every 30 seconds automatically</p></div>
+      <label class="tog"><input type="checkbox" id="pref-ar" checked onchange="toggleAR()"><div class="tog-track"></div><div class="tog-thumb"></div></label>
+    </div>
+    <div class="set-row">
+      <div class="set-info"><h4>Currency Symbol</h4><p>Displayed next to all monetary values</p></div>
+      <select id="pref-cur" onchange="savePref()" style="width:auto;padding:7px 10px">
+        <option value="$">$ USD</option><option value="₹">₹ INR</option>
+        <option value="€">€ EUR</option><option value="£">£ GBP</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<!-- EDIT MODAL -->
+<div class="modal-bg" id="edit-modal">
+  <div class="modal">
+    <button class="mc" onclick="closeModal('edit-modal')">✕</button>
+    <h3>Edit Record</h3>
+    <p id="edit-lbl">Month: —</p>
+    <div class="fg">
+      <div class="fi"><label>Revenue ($)</label><input type="number" id="e-revenue" min="0" step="0.01"/></div>
+      <div class="fi"><label>Expenses ($)</label><input type="number" id="e-expenses" min="0" step="0.01"/></div>
+      <div class="fi"><label>Total Debt ($)</label><input type="number" id="e-debt" min="0" step="0.01"/></div>
+      <div class="fi"><label>Cash on Hand ($)</label><input type="number" id="e-cash" min="0" step="0.01"/></div>
+    </div>
+    <div class="mbtns">
+      <button class="btn btn-p" style="flex:1;margin-top:0" onclick="saveEdit()">Save Changes</button>
+      <button class="btn btn-g" onclick="closeModal('edit-modal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESET MODAL -->
+<div class="modal-bg" id="reset-modal">
+  <div class="modal">
+    <button class="mc" onclick="closeModal('reset-modal')">✕</button>
+    <h3>⚠️ Reset All Data?</h3>
+    <p>This will permanently delete every record. This cannot be undone.</p>
+    <div class="mbtns">
+      <button class="btn" style="flex:1;background:var(--red);color:#fff" onclick="resetDB()">Yes, Delete Everything</button>
+      <button class="btn btn-g" onclick="closeModal('reset-modal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ── STATE ── */
+let API   = localStorage.getItem('era-api') || 'http://127.0.0.1:8000';
+let CUR   = localStorage.getItem('era-cur') || '$';
+let CHARTS= {};
+let editId= null, editRec= null, refreshTimer= null;
+
+/* ── NAV ── */
+document.querySelectorAll('.nl').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.nl').forEach(b=>b.classList.remove('on'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
+    btn.classList.add('on');
+    document.getElementById('v-'+btn.dataset.view).classList.add('on');
+    const v=btn.dataset.view;
+    if(v==='history') loadHistory();
+    if(v==='alerts')  loadAlerts();
+    if(v==='summary') loadSummary();
+  });
+});
+
+/* ── UTILS ── */
+const money = n=>n==null?'—':CUR+Number(n).toLocaleString('en-IN',{maximumFractionDigits:0});
+const fmtX  = n=>n==null?'—':Number(n).toFixed(2)+'×';
+const fmtPct= n=>n==null?'—':(n>=0?'+':'')+Number(n).toFixed(1)+'%';
+const fmtMo = n=>n==null?'∞ mo':Number(n).toFixed(1)+' mo';
+const pCls  = s=>s==='Critical'?'pc':s==='Warning'?'pw':'ps';
+const vCls  = s=>s==='Critical'?'r':s==='Warning'?'y':'g';
+
+function toast(msg,type='ok'){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.className='show '+type;
+  clearTimeout(el._t); el._t=setTimeout(()=>el.className='',3200);
+}
+function openModal(id){document.getElementById(id).classList.add('open')}
+function closeModal(id){document.getElementById(id).classList.remove('open')}
+
+/* ── API ── */
+async function apiFetch(path,opts={}){
+  const res=await fetch(API+path,{headers:{'Content-Type':'application/json'},...opts});
+  const data=await res.json();
+  if(!res.ok) throw data.detail||'API error';
+  return data;
+}
+
+/* ── CONNECTION ── */
+async function checkConn(){
+  try{
+    await apiFetch('/status');
+    document.getElementById('cdot').className='cdot ok';
+    document.getElementById('ctxt').textContent='Connected';
+  } catch{
+    document.getElementById('cdot').className='cdot fail';
+    document.getElementById('ctxt').textContent='Offline';
+  }
+}
+
+async function testConn(){
+  const el=document.getElementById('test-result');
+  el.textContent='Testing…'; el.style.color='var(--muted)';
+  try{
+    await apiFetch('/status');
+    el.style.color='var(--green)'; el.textContent='✓ Connected';
+  } catch{
+    el.style.color='var(--red)'; el.textContent='✗ Cannot reach server';
+  }
+}
+
+function saveApiUrl(){
+  API=document.getElementById('api-url-input').value.trim().replace(/\/$/,'');
+  localStorage.setItem('era-api',API);
+  toast('API URL saved','ok'); checkConn(); loadAll();
+}
+
+/* ── CHART HELPER ── */
+const CO={
+  responsive:true,maintainAspectRatio:false,
+  plugins:{
+    legend:{labels:{color:'#4a6882',font:{family:'JetBrains Mono',size:10},boxWidth:10}},
+    tooltip:{backgroundColor:'#1a2335',borderColor:'rgba(255,255,255,0.1)',borderWidth:1,
+      titleColor:'#00cfff',bodyColor:'#d8e8f4',
+      titleFont:{family:'JetBrains Mono'},bodyFont:{family:'JetBrains Mono',size:11}}
+  },
+  scales:{
+    x:{ticks:{color:'#4a6882',font:{family:'JetBrains Mono',size:10}},grid:{color:'rgba(255,255,255,0.04)'}},
+    y:{ticks:{color:'#4a6882',font:{family:'JetBrains Mono',size:10}},grid:{color:'rgba(255,255,255,0.04)'}}
+  }
+};
+
+function mkChart(id,cfg){
+  if(CHARTS[id]) CHARTS[id].destroy();
+  const ctx=document.getElementById(id);
+  if(!ctx) return;
+  CHARTS[id]=new Chart(ctx.getContext('2d'),cfg);
+}
+
+/* ── LOAD ALL (dashboard) ── */
+async function loadAll(){
+  try{
+    const [history,alertData]=await Promise.all([apiFetch('/history'),apiFetch('/alerts')]);
+    renderKPIs(history,alertData);
+    renderTrendChart(history);
+    renderRiskChart(history);
+    renderBurnChart(history);
+    renderDashAlerts(alertData);
+    checkConn();
+  } catch{
+    toast('Cannot reach API. Is the server running?','err');
+    document.getElementById('cdot').className='cdot fail';
+    document.getElementById('ctxt').textContent='Offline';
+  }
+}
+
+/* ── KPIs ── */
+function setKV(id,val,cls=''){
+  const el=document.getElementById(id);
+  if(!el) return;
+  el.textContent=val; el.className='kv'+(cls?' '+cls:'');
+}
+
+function renderKPIs(history,alertData){
+  if(!history.length){
+    ['k-status','k-runway','k-margin','k-dtr','k-profit'].forEach(id=>setKV(id,'—'));
+    document.getElementById('k-month').textContent='no data'; return;
+  }
+  const latest=[...history].sort((a,b)=>b.month.localeCompare(a.month))[0];
+  const a=latest.analysis;
+  setKV('k-status',a.status,vCls(a.status));
+  setKV('k-runway',fmtMo(a.runway_months),a.runway_months!=null&&a.runway_months<3?'r':a.runway_months!=null&&a.runway_months<6?'y':'g');
+  setKV('k-margin',fmtPct(a.profit_margin_pct),a.profit_margin_pct<0?'r':a.profit_margin_pct<10?'y':'g');
+  setKV('k-dtr',fmtX(a.debt_to_revenue),a.debt_to_revenue>3?'r':a.debt_to_revenue>2?'y':'g');
+  setKV('k-profit',money(a.profit),a.profit<0?'r':'g');
+  document.getElementById('k-month').textContent=latest.month;
+}
+
+/* ── CHARTS ── */
+function renderTrendChart(history){
+  const d=[...history].sort((a,b)=>a.month.localeCompare(b.month)).slice(-12);
+  mkChart('trend-chart',{type:'line',data:{labels:d.map(r=>r.month),datasets:[
+    {label:'Revenue',data:d.map(r=>r.revenue),borderColor:'#00e5a0',backgroundColor:'rgba(0,229,160,0.06)',borderWidth:2,pointRadius:3,tension:.35,fill:true},
+    {label:'Expenses',data:d.map(r=>r.expenses),borderColor:'#ff4560',backgroundColor:'rgba(255,69,96,0.06)',borderWidth:2,pointRadius:3,tension:.35,fill:true}
+  ]},options:{...CO,plugins:{...CO.plugins,tooltip:{...CO.plugins.tooltip,callbacks:{label:c=>' '+c.dataset.label+': '+CUR+c.raw.toLocaleString()}}}}});
+}
+
+function renderRiskChart(history){
+  const d=[...history].sort((a,b)=>a.month.localeCompare(b.month)).slice(-12);
+  mkChart('risk-chart',{type:'bar',data:{labels:d.map(r=>r.month),datasets:[
+    {label:'Risk Score',data:d.map(r=>r.analysis.risk_score||0),
+     backgroundColor:d.map(r=>r.analysis.status==='Critical'?'#ff4560':r.analysis.status==='Warning'?'#ffc340':'#00e5a0'),borderRadius:4}
+  ]},options:{...CO}});
+}
+
+function renderBurnChart(history){
+  const d=[...history].sort((a,b)=>a.month.localeCompare(b.month)).slice(-8);
+  mkChart('burn-chart',{type:'bar',data:{labels:d.map(r=>r.month),datasets:[
+    {label:'Burn Rate',data:d.map(r=>r.analysis.burn_rate||0),
+     backgroundColor:d.map(r=>r.analysis.burn_rate>0?'rgba(255,69,96,0.5)':'rgba(0,229,160,0.5)'),borderRadius:4}
+  ]},options:{...CO,plugins:{...CO.plugins,legend:{display:false}}}});
+}
+
+/* ── DASH ALERTS ── */
+function renderDashAlerts(ad){
+  const el=document.getElementById('dash-alerts');
+  if(!ad.alerts||!ad.alerts.length){el.innerHTML='<div class="empty">No alerts</div>';return;}
+  const cls=ad.status==='Critical'?'crit':ad.status==='Warning'?'warn':'ok';
+  el.innerHTML=ad.alerts.map(a=>`<div class="ai ${cls}">${a}</div>`).join('');
+}
+
+/* ── LIVE PREVIEW ── */
+['f-revenue','f-expenses','f-debt','f-cash'].forEach(id=>{
+  document.getElementById(id)?.addEventListener('input',livePreview);
+});
+
+function livePreview(){
+  const rev =+document.getElementById('f-revenue').value||0;
+  const exp =+document.getElementById('f-expenses').value||0;
+  const debt=+document.getElementById('f-debt').value||0;
+  const cash=+document.getElementById('f-cash').value||0;
+  if(!rev&&!exp&&!debt&&!cash){
+    document.getElementById('preview-box').innerHTML='<div class="empty">Fill the form to preview risk</div>';return;
+  }
+  const profit=rev-exp, burn=-profit;
+  const runway=burn>0?cash/burn:null;
+  const dtr=rev>0?debt/rev:null;
+  const margin=rev>0?(profit/rev)*100:null;
+  let score=0;
+  if(runway!=null&&runway<3)score+=3; else if(runway!=null&&runway<6)score+=1;
+  if(dtr!=null&&dtr>3)score+=2; else if(dtr!=null&&dtr>2)score+=1;
+  if(margin!=null&&margin<-20)score+=1;
+  const status=score>=3?'Critical':score>=1?'Warning':'Stable';
+  document.getElementById('preview-box').innerHTML=`
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div style="background:var(--bg3);padding:12px;border-radius:8px"><div class="kpi-lbl">Status</div><div class="kv ${vCls(status)}" style="font-size:18px">${status}</div></div>
+      <div style="background:var(--bg3);padding:12px;border-radius:8px"><div class="kpi-lbl">Net Profit</div><div class="kv ${profit<0?'r':'g'}" style="font-size:18px">${money(profit)}</div></div>
+      <div style="background:var(--bg3);padding:12px;border-radius:8px"><div class="kpi-lbl">Runway</div><div class="kv" style="font-size:18px">${fmtMo(runway)}</div></div>
+      <div style="background:var(--bg3);padding:12px;border-radius:8px"><div class="kpi-lbl">Margin</div><div class="kv ${margin!=null&&margin<0?'r':'g'}" style="font-size:18px">${fmtPct(margin)}</div></div>
+    </div>
+    <div style="margin-top:10px;font-family:var(--mono);font-size:10px;color:var(--muted)">
+      Risk score: ${score}/6 &nbsp;·&nbsp; Debt ratio: ${dtr?dtr.toFixed(2)+'×':'—'}
+    </div>`;
+}
+
+/* ── SUBMIT ── */
+async function submitData(){
+  const month=document.getElementById('f-month').value.trim();
+  const rev  =parseFloat(document.getElementById('f-revenue').value);
+  const exp  =parseFloat(document.getElementById('f-expenses').value);
+  const debt =parseFloat(document.getElementById('f-debt').value);
+  const cash =parseFloat(document.getElementById('f-cash').value);
+  if(!month||isNaN(rev)||isNaN(exp)||isNaN(debt)||isNaN(cash)){toast('Fill in all fields','err');return;}
+  const btn=document.getElementById('submit-btn');
+  btn.textContent='Saving…'; btn.disabled=true;
+  try{
+    const data=await apiFetch('/submit',{method:'POST',body:JSON.stringify({month,revenue:rev,expenses:exp,debt,cash_on_hand:cash})});
+    toast('✓ Saved '+month+' — Status: '+data.record.analysis.status,'ok');
+    ['f-month','f-revenue','f-expenses','f-debt','f-cash'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('preview-box').innerHTML='<div class="empty">Fill the form to preview risk</div>';
+    loadAll();
+  } catch(e){ toast(typeof e==='string'?e:'Submission failed','err'); }
+  finally{ btn.textContent='Analyze & Save →'; btn.disabled=false; }
+}
+
+/* ── HISTORY ── */
+async function loadHistory(){
+  try{
+    const data=await apiFetch('/history');
+    const tbody=document.getElementById('history-body');
+    if(!data.length){tbody.innerHTML='<tr><td colspan="10"><div class="empty">No records yet</div></td></tr>';return;}
+    tbody.innerHTML=data.map(r=>`
+      <tr>
+        <td style="color:var(--muted)">${r.id}</td>
+        <td><strong>${r.month}</strong></td>
+        <td>${money(r.revenue)}</td>
+        <td>${money(r.expenses)}</td>
+        <td>${money(r.debt)}</td>
+        <td>${money(r.cash_on_hand)}</td>
+        <td>${fmtMo(r.analysis.runway_months)}</td>
+        <td>${fmtPct(r.analysis.profit_margin_pct)}</td>
+        <td><span class="pill ${pCls(r.analysis.status)}">${r.analysis.status}</span></td>
+        <td><div style="display:flex;gap:6px">
+          <button class="btn btn-g" style="padding:5px 12px;font-size:11px;margin-top:0" onclick="openEdit(${r.id})">Edit</button>
+          <button class="btn btn-d" onclick="delRecord(${r.id})">Del</button>
+        </div></td>
+      </tr>`).join('');
+  } catch{ toast('Failed to load history','err'); }
+}
+
+/* ── EDIT ── */
+async function openEdit(id){
+  try{
+    editRec=await apiFetch('/record/'+id); editId=id;
+    document.getElementById('edit-lbl').textContent='Month: '+editRec.month;
+    document.getElementById('e-revenue').value =editRec.revenue;
+    document.getElementById('e-expenses').value=editRec.expenses;
+    document.getElementById('e-debt').value    =editRec.debt;
+    document.getElementById('e-cash').value    =editRec.cash_on_hand;
+    openModal('edit-modal');
+  } catch{ toast('Could not load record','err'); }
+}
+
+async function saveEdit(){
+  const rev =parseFloat(document.getElementById('e-revenue').value);
+  const exp =parseFloat(document.getElementById('e-expenses').value);
+  const debt=parseFloat(document.getElementById('e-debt').value);
+  const cash=parseFloat(document.getElementById('e-cash').value);
+  if(isNaN(rev)||isNaN(exp)||isNaN(debt)||isNaN(cash)){toast('Fill all fields','err');return;}
+  try{
+    await apiFetch('/record/'+editId,{method:'PUT',body:JSON.stringify({month:editRec.month,revenue:rev,expenses:exp,debt,cash_on_hand:cash})});
+    toast('Record updated','ok'); closeModal('edit-modal'); loadHistory(); loadAll();
+  } catch{ toast('Update failed','err'); }
+}
+
+/* ── DELETE ── */
+async function delRecord(id){
+  if(!confirm('Delete record #'+id+'?')) return;
+  try{
+    await apiFetch('/record/'+id,{method:'DELETE'});
+    toast('Record #'+id+' deleted','ok'); loadHistory(); loadAll();
+  } catch{ toast('Delete failed','err'); }
+}
+
+/* ── ALERTS VIEW ── */
+async function loadAlerts(){
+  try{
+    const [ad,history]=await Promise.all([apiFetch('/alerts'),apiFetch('/history')]);
+    const cls=ad.status==='Critical'?'crit':ad.status==='Warning'?'warn':'ok';
+    document.getElementById('alerts-main').innerHTML=
+      (ad.alerts&&ad.alerts.length?ad.alerts.map(a=>`<div class="ai ${cls}">${a}</div>`).join(''):'<div class="empty">No alerts</div>');
+    const sb=document.getElementById('status-big');
+    sb.textContent=ad.status||'—';
+    sb.style.color=ad.status==='Critical'?'var(--red)':ad.status==='Warning'?'var(--yellow)':ad.status==='Stable'?'var(--green)':'#fff';
+    document.getElementById('status-month').textContent=ad.month||'no data';
+    document.getElementById('alert-count').textContent=ad.alerts?.length||'0';
+    if(history.length){
+      const r=[...history].sort((a,b)=>b.month.localeCompare(a.month))[0];
+      document.getElementById('risk-score-big').textContent=r.analysis.risk_score??'—';
+      const a=r.analysis;
+      const rows=[
+        ['Cash Runway',fmtMo(a.runway_months),'≥ 6 months ideal',a.runway_months!=null&&a.runway_months<3?'Critical':a.runway_months!=null&&a.runway_months<6?'Warning':'Stable'],
+        ['Profit Margin',fmtPct(a.profit_margin_pct),'> 0%',a.profit_margin_pct<0?'Warning':'Stable'],
+        ['Debt / Revenue',fmtX(a.debt_to_revenue),'< 2×',a.debt_to_revenue>3?'Critical':a.debt_to_revenue>2?'Warning':'Stable'],
+        ['Burn Rate',money(a.burn_rate),'Should be ≤ 0',a.burn_rate>0?'Warning':'Stable'],
+        ['Net Profit',money(a.profit),'> 0',a.profit<0?'Warning':'Stable'],
+      ];
+      document.getElementById('breakdown-body').innerHTML=rows.map(([f,v,t,s])=>`
+        <tr><td>${f}</td><td>${v}</td><td style="color:var(--muted)">${t}</td>
+        <td><span class="pill ${pCls(s)}">${s}</span></td></tr>`).join('');
+    }
+  } catch{ toast('Failed to load alerts','err'); }
+}
+
+/* ── SUMMARY ── */
+async function loadSummary(){
+  try{
+    const data=await apiFetch('/summary');
+    document.getElementById('s-total').textContent   =data.total_records??'—';
+    document.getElementById('s-critical').textContent=data.critical_months??'—';
+    document.getElementById('s-warning').textContent =data.warning_months??'—';
+    document.getElementById('s-avgrev').textContent   =money(data.last_6_avg_revenue);
+    document.getElementById('s-avgexp').textContent   =money(data.last_6_avg_expenses);
+    const ap=data.last_6_avg_profit;
+    const apEl=document.getElementById('s-avgprofit');
+    apEl.textContent=money(ap); apEl.className='kv'+(ap<0?' r':' g'); apEl.style.fontSize='20px';
+    if(data.latest_analysis){
+      const a=data.latest_analysis;
+      document.getElementById('s-analysis').innerHTML=`
+        Status: <span style="color:${a.status==='Critical'?'var(--red)':a.status==='Warning'?'var(--yellow)':'var(--green)'}">${a.status}</span><br>
+        Runway: ${fmtMo(a.runway_months)} &nbsp;·&nbsp; Burn: ${money(a.burn_rate)}<br>
+        Margin: ${fmtPct(a.profit_margin_pct)} &nbsp;·&nbsp; Risk score: ${a.risk_score??'—'}`;
+    }
+    const stable=(data.total_records||0)-(data.critical_months||0)-(data.warning_months||0);
+    mkChart('donut-chart',{type:'doughnut',data:{
+      labels:['Stable','Warning','Critical'],
+      datasets:[{data:[stable,data.warning_months||0,data.critical_months||0],
+        backgroundColor:['rgba(0,229,160,.7)','rgba(255,195,64,.7)','rgba(255,69,96,.7)'],
+        borderColor:['#00e5a0','#ffc340','#ff4560'],borderWidth:1}]
+    },options:{responsive:true,maintainAspectRatio:false,cutout:'72%',
+      plugins:{legend:{position:'bottom',labels:{color:'#4a6882',font:{family:'JetBrains Mono',size:10},boxWidth:10,padding:12}},
+        tooltip:{backgroundColor:'#1a2335',borderColor:'rgba(255,255,255,0.1)',borderWidth:1,
+          titleColor:'#00cfff',bodyColor:'#d8e8f4',titleFont:{family:'JetBrains Mono'},bodyFont:{family:'JetBrains Mono',size:11}}}}});
+  } catch{ toast('Failed to load summary','err'); }
+}
+
+/* ── RESET ── */
+async function resetDB(){
+  try{
+    await apiFetch('/reset',{method:'DELETE'});
+    toast('All data deleted','ok'); closeModal('reset-modal'); loadAll();
+  } catch{ toast('Reset failed','err'); }
+}
+
+/* ── SETTINGS ── */
+function savePref(){
+  CUR=document.getElementById('pref-cur').value;
+  localStorage.setItem('era-cur',CUR); toast('Saved','ok'); loadAll();
+}
+
+function toggleAR(){
+  const on=document.getElementById('pref-ar').checked;
+  clearInterval(refreshTimer);
+  if(on) refreshTimer=setInterval(loadAll,30000);
+  toast(on?'Auto-refresh on':'Auto-refresh off','ok');
+}
+
+/* ── INIT ── */
+document.getElementById('api-url-input').value=API;
+document.getElementById('pref-cur').value=CUR;
+document.querySelectorAll('.modal-bg').forEach(bg=>{
+  bg.addEventListener('click',e=>{if(e.target===bg)bg.classList.remove('open')});
+});
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.querySelectorAll('.modal-bg').forEach(m=>m.classList.remove('open')); });
+loadAll();
+refreshTimer=setInterval(loadAll,30000);
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+[
+  {
+    "id": 1,
+    "created_at": "2026-03-20T19:52:26.904874Z",
+    "month": "2026-03",
+    "revenue": 50000.0,
+    "expenses": 40000.0,
+    "debt": 30000.0,
+    "cash_on_hand": 80000.0,
+    "analysis": {
+      "profit": 10000.0,
+      "burn_rate": -10000.0,
+      "runway_months": null,
+      "debt_to_revenue": 0.6,
+      "profit_margin_pct": 20.0,
+      "status": "Stable",
+      "risk_score": 0,
+      "alerts": []
+    }
+  }
+]
